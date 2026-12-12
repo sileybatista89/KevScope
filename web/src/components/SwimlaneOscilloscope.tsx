@@ -262,7 +262,7 @@ export function SwimlaneOscilloscope({
             return (
               <g key={tk}>
                 <line x1={x} y1={topPad - 10} x2={x} y2={svgH - 18} stroke="rgba(148,163,184,0.14)" strokeDasharray="3 4" />
-                <text x={x} y={24} textAnchor="middle" fill="#8EA6C2" fontSize="12" fontFamily="monospace" fontWeight="700">
+                <text x={x} y={24} textAnchor="middle" fill="#9BB4CF" fontSize="13.5" fontFamily="monospace" fontWeight="700">
                   {tk}us
                 </text>
               </g>
@@ -382,19 +382,19 @@ export function SwimlaneOscilloscope({
                 <g clipPath={`url(#clip-${sp.id})`}>
                   {isBlocked ? (
                     w > 90 && (
-                      <text x={x + 8} y={y + 16} fill="#FECACA" fontSize="11" fontFamily="monospace" fontWeight="800">
+                      <text x={x + 8} y={y + 16} fill="#FECACA" fontSize="12.5" fontFamily="monospace" fontWeight="800">
                         BLOCKED: {sp.proc} (p{sp.prio} | stalled {sp.durUs}us)
                       </text>
                     )
                   ) : (
                     <>
                       {w > 58 && (
-                        <text x={x + 8} y={y + 15} fill="#FFFFFF" fontSize="11.5" fontFamily="monospace" fontWeight="800">
+                        <text x={x + 8} y={y + 16} fill="#FFFFFF" fontSize="12.5" fontFamily="monospace" fontWeight="800">
                           {sp.proc}
                         </text>
                       )}
                       {w > 58 && (
-                        <text x={x + 8} y={y + 29} fill={st.text} fontSize="10.5" fontFamily="monospace">
+                        <text x={x + 8} y={y + 30} fill={st.text} fontSize="11.5" fontFamily="monospace">
                           p{sp.prio} | {sp.durUs}us
                         </text>
                       )}

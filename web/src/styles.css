@@ -18,6 +18,10 @@
   box-sizing: border-box;
 }
 
+html {
+  font-size: 17.5px;
+}
+
 html,
 body {
   margin: 0;
@@ -27,6 +31,17 @@ body {
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
+}
+
+/* Ensure crisp readability on micro-telemetry labels without eye strain */
+.text-\[10px\] {
+  font-size: 0.72rem !important;
+  line-height: 1.1rem !important;
+}
+
+.text-\[11px\] {
+  font-size: 0.78rem !important;
+  line-height: 1.15rem !important;
 }
 
 code,
