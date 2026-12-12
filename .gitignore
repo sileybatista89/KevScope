@@ -1,0 +1,10 @@
+node_modules/
+web/node_modules/
+web/dist/
+target/qnx8/build/
+*.o
+*.ifs
+*.kev
+.DS_Store
+Thumbs.db
+preview_*.png

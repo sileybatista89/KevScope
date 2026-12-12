@@ -1,0 +1,183 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  --bg-obsidian: #05080D;
+  --bg-panel: rgba(11, 17, 27, 0.78);
+  --bg-panel-solid: #0B111B;
+  --border-subtle: rgba(148, 163, 184, 0.14);
+  --accent-cyan: #38BDF8;
+  --accent-emerald: #10B981;
+  --accent-amber: #F59E0B;
+  --accent-crimson: #EF4444;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-obsidian);
+  color: #EDF4FC;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+code,
+pre,
+.font-mono {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Precision Aerospace Glass Surfaces */
+.glass-panel {
+  background: linear-gradient(180deg, rgba(16, 24, 38, 0.88) 0%, rgba(9, 14, 22, 0.92) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 24px 60px rgba(0, 0, 0, 0.48);
+  backdrop-filter: blur(18px);
+}
+
+.glass-panel-cyan {
+  background: linear-gradient(180deg, rgba(13, 25, 40, 0.9) 0%, rgba(8, 14, 24, 0.94) 100%);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(56, 189, 248, 0.18),
+    0 24px 64px rgba(0, 0, 0, 0.52),
+    0 0 36px rgba(56, 189, 248, 0.06);
+  backdrop-filter: blur(18px);
+}
+
+.glass-panel-danger {
+  background: linear-gradient(180deg, rgba(38, 14, 20, 0.88) 0%, rgba(16, 10, 14, 0.94) 100%);
+  border: 1px solid rgba(239, 68, 68, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(248, 113, 113, 0.2),
+    0 20px 55px rgba(0, 0, 0, 0.5),
+    0 0 32px rgba(239, 68, 68, 0.12);
+  backdrop-filter: blur(18px);
+}
+
+.glass-panel-safe {
+  background: linear-gradient(180deg, rgba(10, 32, 26, 0.88) 0%, rgba(8, 16, 15, 0.94) 100%);
+  border: 1px solid rgba(16, 185, 129, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(52, 211, 153, 0.2),
+    0 20px 55px rgba(0, 0, 0, 0.5),
+    0 0 32px rgba(16, 185, 129, 0.1);
+  backdrop-filter: blur(18px);
+}
+
+/* Precision Oscilloscope Micro-Grid */
+.osc-grid {
+  background-color: #060A10;
+  background-image:
+    linear-gradient(to right, rgba(56, 189, 248, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(56, 189, 248, 0.05) 1px, transparent 1px),
+    radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.08), transparent 60%);
+  background-size: 32px 32px, 32px 32px, 100% 100%;
+}
+
+/* Subtle Hardware Scanline Texture */
+.hud-scanlines {
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(255, 255, 255, 0.015) 0px,
+    rgba(255, 255, 255, 0.015) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+/* Animated IPC message flow beam */
+@keyframes dashFlow {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+
+.ipc-beam {
+  stroke-dasharray: 8 6;
+  animation: dashFlow 0.85s linear infinite;
+}
+
+@keyframes pulseBeacon {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.65);
+    opacity: 1;
+  }
+  50% {
+    box-shadow: 0 0 0 7px rgba(56, 189, 248, 0);
+    opacity: 0.7;
+  }
+}
+
+.pulse-cyan {
+  animation: pulseBeacon 2s ease-in-out infinite;
+}
+
+@keyframes pulseDanger {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(239, 68, 68, 0);
+  }
+}
+
+.pulse-red {
+  animation: pulseDanger 1.5s ease-in-out infinite;
+}
+
+/* Custom Range Scrubber */
+input[type="range"].hud-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.22);
+  outline: none;
+}
+
+input[type="range"].hud-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #38BDF8;
+  border: 2px solid #060A10;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.85);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+input[type="range"].hud-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.18);
+}
+
+/* Custom Dark Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #070B11;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.25);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(56, 189, 248, 0.5);
+}

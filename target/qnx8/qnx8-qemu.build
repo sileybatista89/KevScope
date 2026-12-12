@@ -1,0 +1,51 @@
+# KevScope QNX 8.0 QEMU x86_64 Instrumented IFS Buildfile
+# Produces a bootable QNX Neutrino 8.0 image with procnto-smp-instr,
+# Adaptive Partitioning Scheduler (APS), tracelogger, traceprinter, and ipc_workload.
+
+[virtual=x86_64,bios +compress] boot = {
+    startup-x86
+    PATH=/proc/boot:/bin:/usr/bin LD_LIBRARY_PATH=/proc/boot:/lib:/usr/lib procnto-smp-instr -v
+}
+
+[+script] startup-script = {
+    procmgr_symlink ../../proc/boot/libc.so.6 /usr/lib/ldqnx-64.so.2
+    display_msg "KevScope QNX 8.0 Instrumented RTOS Image Booted (QEMU x86_64)"
+
+    slogger2 &
+    waitfor /dev/slog 4
+
+    # Configure Adaptive Partitioning Scheduler (APS) budgets
+    aps create -b 50 SafetyControl
+    aps create -b 30 Perception
+    aps create -b 20 Telemetry
+
+    # Start QNX qconn daemon for host IDE / KevScope live streaming
+    qconn &
+
+    # Launch console shell
+    reopen /dev/console
+    [+session] ksh &
+}
+
+[type=link] /bin/sh=/proc/boot/ksh
+[type=link] /tmp=/dev/shmem
+
+libc.so
+libm.so
+libregex.so
+
+[data=c]
+ksh
+ls
+pidin
+slog2info
+slogger2
+aps
+qconn
+tracelogger
+traceprinter
+on
+
+# KevScope Target Workload Binary
+/usr/bin/ipc_workload = ipc_workload_x86_64
+/usr/bin/run_capture.sh = run_capture.sh
