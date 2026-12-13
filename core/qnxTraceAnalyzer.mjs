@@ -467,9 +467,12 @@ export function computeSchedulabilityRTA(threads, inversions, deadlineBudgetUs =
 export function auditQnxBuildfile(buildText) {
   const text = String(buildText || "");
   const lines = text.split(/\r?\n/);
+  const activeText = lines
+    .map((l) => l.replace(/#.*$/, ""))
+    .join("\n");
   const findings = [];
 
-  const hasInstrKernel = /procnto-[^\s]*-instr/.test(text);
+  const hasInstrKernel = /procnto-[^\s]*-instr/.test(activeText);
   findings.push({
     id: "QNX-BF-01",
     rule: "Instrumented Microkernel (procnto-*-instr)",
@@ -480,7 +483,7 @@ export function auditQnxBuildfile(buildText) {
       : "Standard non-instrumented procnto detected. Switch to procnto-smp-instr for tracelogger kernel tracing.",
   });
 
-  const hasTracelogger = /\btracelogger\b/.test(text);
+  const hasTracelogger = /\btracelogger\b/.test(activeText);
   findings.push({
     id: "QNX-BF-02",
     rule: "Kernel Trace Utility Included (tracelogger)",
@@ -491,7 +494,7 @@ export function auditQnxBuildfile(buildText) {
       : "tracelogger not found in IFS payload. Add tracelogger and traceprinter to capture kernel events.",
   });
 
-  const hasSecpol = /\bsecpol\b|procnto[^\n]*-P/.test(text);
+  const hasSecpol = /\bsecpol\b|\bsecpolpush\b|procnto[^\n]*-P/.test(activeText);
   findings.push({
     id: "QNX-BF-03",
     rule: "QNX 8.0 Security Policy Enforcement (secpol)",
@@ -502,7 +505,7 @@ export function auditQnxBuildfile(buildText) {
       : "No QNX security policy (-P / secpol) configured. Enable secpol before production ISO 26262 / IEC 62304 deployment.",
   });
 
-  const apsMatches = [...text.matchAll(/aps\s+create\s+-b\s+(\d+)\s+(\S+)/g)];
+  const apsMatches = [...activeText.matchAll(/aps\s+create\s+-b\s+(\d+)\s+(\S+)/g)];
   const apsSum = apsMatches.reduce((s, m) => s + Number(m[1]), 0);
   const apsValid = apsMatches.length > 0 && apsSum <= 100;
   findings.push({
@@ -518,7 +521,7 @@ export function auditQnxBuildfile(buildText) {
         : `Configured ${apsMatches.length} APS partitions summing to ${apsSum}% CPU budget.`,
   });
 
-  const hasQconn = /\bqconn\b/.test(text);
+  const hasQconn = /\bqconn\b/.test(activeText);
   findings.push({
     id: "QNX-BF-05",
     rule: "Debug Daemon Exposure (qconn)",
@@ -529,7 +532,7 @@ export function auditQnxBuildfile(buildText) {
       : "qconn omitted from image. Production attack surface minimized.",
   });
 
-  const hasSlogger = /\bslogger2\b/.test(text);
+  const hasSlogger = /\bslogger2\b/.test(activeText);
   findings.push({
     id: "QNX-BF-06",
     rule: "Structured System Logger (slogger2)",
@@ -540,7 +543,7 @@ export function auditQnxBuildfile(buildText) {
       : "slogger2 missing from startup script. Add slogger2 & waitfor /dev/slog.",
   });
 
-  const hasShmemTmp = /\/tmp=\/dev\/shmem/.test(text);
+  const hasShmemTmp = /\/tmp=\/dev\/shmem/.test(activeText);
   findings.push({
     id: "QNX-BF-07",
     rule: "RAM-Backed /tmp Mount (/dev/shmem)",
@@ -551,7 +554,7 @@ export function auditQnxBuildfile(buildText) {
       : "Map [type=link] /tmp=/dev/shmem to avoid flash I/O stalls during tracelogger capture.",
   });
 
-  const hasBroadCap = /PROCMGR_AID_ALL/.test(text);
+  const hasBroadCap = /PROCMGR_AID_ALL/.test(activeText);
   findings.push({
     id: "QNX-BF-08",
     rule: "No Overly Broad PROCMGR_AID_ALL Capability",
