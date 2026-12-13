@@ -1,6 +1,6 @@
 # Security Policy (KevScope Studio)
 
-**Vendor:** SBL Innovation (Founded by Siley, Lisbon, Portugal)
+**Vendor / Legal Owner:** Siley Batista Luís (operating as SBL Innovation, Lisbon, Portugal)
 **Security Center:** https://sbl-innovation.netlify.app/security.html
 **Contact:** sileybatista89@gmail.com
 

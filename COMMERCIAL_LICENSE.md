@@ -1,6 +1,6 @@
 # Open-Core Commercial Licensing & Trademark Shield (KevScope Studio)
 
-Copyright (c) 2026 Siley (SBL Innovation, Lisbon, Portugal).
+Copyright (c) 2026 Siley Batista Luís (operating as SBL Innovation, Lisbon, Portugal). All personal copyright and commercial licensing rights belong exclusively to Siley Batista Luís.
 
 ## 1. Dual-Tier Open-Core Architecture
 * **Community Core (MIT License):** The public browser studio and base CLI analyzer in this repository are released under the MIT License (see `LICENSE`) in compliance with the QNX Global Hackathon rules.
