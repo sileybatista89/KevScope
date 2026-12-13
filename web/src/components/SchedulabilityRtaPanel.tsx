@@ -1,7 +1,11 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { motion } from "framer-motion";
-import { Calculator, CheckCircle2, XCircle, Copy, Check, Binary, Download } from "lucide-react";
-import { generateSampleKevBinary, parseKevBinaryHeader } from "../../../core/qnxTraceAnalyzer.mjs";
+import { Calculator, CheckCircle2, XCircle, Copy, Check, Binary, Download, Gauge } from "lucide-react";
+import {
+  generateSampleKevBinary,
+  parseKevBinaryHeader,
+  computeTraceloggerPlan,
+} from "../../../core/qnxTraceAnalyzer.mjs";
 
 const GH_ACTIONS_YAML = `name: QNX 8.0 Safety Determinism Gate
 on: [push, pull_request]
@@ -17,9 +21,24 @@ jobs:
 
 export function SchedulabilityRtaPanel({ rta }: { rta: any }) {
   const [copiedCi, setCopiedCi] = useState(false);
+  const [copiedCmd, setCopiedCmd] = useState(false);
   const [kevPreview, setKevPreview] = useState<any>(null);
+  const [ramMb, setRamMb] = useState<number>(512);
+  const [wideMode, setWideMode] = useState<boolean>(false);
+  const [allClasses, setAllClasses] = useState<boolean>(false);
+
+  const tracePlan = useMemo(
+    () => computeTraceloggerPlan({ ramMb, cpuCount: 4, durationSec: 4, wideMode, captureAllClasses: allClasses }),
+    [ramMb, wideMode, allClasses]
+  );
 
   if (!rta) return null;
+
+  const handleCopyCmd = async () => {
+    await navigator.clipboard.writeText(tracePlan.command);
+    setCopiedCmd(true);
+    setTimeout(() => setCopiedCmd(false), 1600);
+  };
 
   const handleCopyCi = async () => {
     await navigator.clipboard.writeText(GH_ACTIONS_YAML);
@@ -170,6 +189,75 @@ export function SchedulabilityRtaPanel({ rta }: { rta: any }) {
               </div>
             </motion.div>
           )}
+
+          {/* TRACELOGGER PROBE-EFFECT & /dev/shmem BUFFER CALCULATOR */}
+          <div className="mt-4 rounded-xl border border-white/10 bg-[#060A11] p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 font-mono text-xs font-extrabold text-[#38BDF8]">
+                <Gauge className="h-3.5 w-3.5" />
+                TRACELOGGER PROBE-EFFECT &amp; /dev/shmem PLANNER
+              </span>
+              <span
+                className={`rounded-md px-2 py-0.5 font-mono text-xs font-extrabold ${
+                  tracePlan.probeRisk === "LOW_SAFE"
+                    ? "bg-emerald-500/15 text-emerald-300"
+                    : tracePlan.probeRisk === "MODERATE"
+                    ? "bg-amber-500/18 text-amber-300"
+                    : "bg-red-500/18 text-red-300"
+                }`}
+              >
+                {tracePlan.probeOverheadPct}% CPU ({tracePlan.probeRisk.replace(/_/g, " ")})
+              </span>
+            </div>
+
+            <div className="mt-2.5 flex flex-wrap items-center gap-2 font-mono text-xs">
+              {[256, 512, 1024].map((mb) => (
+                <button
+                  key={mb}
+                  type="button"
+                  onClick={() => setRamMb(mb)}
+                  className={`rounded-md border px-2.5 py-1 font-bold ${
+                    ramMb === mb ? "border-[#38BDF8] bg-[#38BDF8]/18 text-white" : "border-white/12 text-[#8EA6C2]"
+                  }`}
+                >
+                  {mb}MB RAM
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setWideMode((v) => !v)}
+                className={`rounded-md border px-2.5 py-1 font-bold ${
+                  wideMode ? "border-amber-400 bg-amber-500/18 text-amber-200" : "border-white/12 text-[#8EA6C2]"
+                }`}
+              >
+                Wide (-w): {wideMode ? "ON" : "OFF"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setAllClasses((v) => !v)}
+                className={`rounded-md border px-2.5 py-1 font-bold ${
+                  allClasses ? "border-red-400 bg-red-500/18 text-red-200" : "border-white/12 text-[#8EA6C2]"
+                }`}
+              >
+                All Classes: {allClasses ? "ON" : "Filtered"}
+              </button>
+            </div>
+
+            <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#04070C] px-3 py-2 font-mono text-xs text-[#CDE3FA]">
+              <span className="truncate">{tracePlan.command}</span>
+              <button
+                type="button"
+                onClick={handleCopyCmd}
+                className="shrink-0 text-[#38BDF8] hover:text-white"
+                title="Copy safe tracelogger command"
+              >
+                {copiedCmd ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+              </button>
+            </div>
+            <div className="mt-1.5 font-mono text-xs text-[#849DB8]">
+              Contiguous /dev/shmem: {tracePlan.totalShmemMb} MB ({tracePlan.ramPct}% of target RAM) | {tracePlan.buffers} x {tracePlan.perBufferKb}KB ring buffers
+            </div>
+          </div>
         </div>
 
         <div>

@@ -565,6 +565,28 @@ export function auditQnxBuildfile(buildText) {
       : "No unrestricted PROCMGR_AID_ALL grants detected.",
   });
 
+  const hasLegacyIoPkt = /\bio-pkt\b/.test(activeText);
+  findings.push({
+    id: "QNX-BF-09",
+    rule: "QNX 8.0 Network Stack Migration (io-sock vs io-pkt)",
+    passed: !hasLegacyIoPkt,
+    severity: hasLegacyIoPkt ? "CRITICAL" : "PASS",
+    detail: hasLegacyIoPkt
+      ? "Deprecated QNX 7.x io-pkt detected! QNX 8.0 requires migrating to io-sock and updated NIC drivers."
+      : "No deprecated io-pkt stack references detected (QNX 8.0 io-sock compatible).",
+  });
+
+  const hasLegacySlogger1 = /\bslogger\b(?!2)/.test(activeText);
+  findings.push({
+    id: "QNX-BF-10",
+    rule: "No Deprecated Legacy slogger v1 Daemon",
+    passed: !hasLegacySlogger1,
+    severity: hasLegacySlogger1 ? "HIGH" : "PASS",
+    detail: hasLegacySlogger1
+      ? "Legacy slogger v1 detected! Replace with structured slogger2 for QNX 8.0 compliance."
+      : "Clean of legacy slogger v1; uses QNX 8.0 slogger2.",
+  });
+
   const passCount = findings.filter((f) => f.passed).length;
   const score = Math.round((passCount / findings.length) * 100);
   return {
@@ -575,4 +597,153 @@ export function auditQnxBuildfile(buildText) {
     apsBudgetTotalPct: apsSum,
     findings,
   };
+}
+
+export function exportPerfettoJson(report) {
+  const traceEvents = [];
+  const pidMap = new Map();
+  let nextPid = 100;
+
+  for (const t of report.threads || []) {
+    if (!pidMap.has(t.proc)) {
+      const pid = t.pid || nextPid++;
+      pidMap.set(t.proc, pid);
+      traceEvents.push({
+        name: "process_name",
+        ph: "M",
+        pid,
+        tid: t.tid || 1,
+        args: { name: t.proc },
+      });
+    }
+  }
+
+  for (const sp of report.spans || []) {
+    const pid = pidMap.get(sp.proc) || 100;
+    traceEvents.push({
+      name: sp.state === "BLOCKED" ? `BLOCKED: ${sp.proc}` : `${sp.proc} (p${sp.prio})`,
+      cat: sp.state === "BLOCKED" ? "qnx.inversion" : "qnx.sched",
+      ph: "X",
+      ts: sp.startUs,
+      dur: sp.durUs,
+      pid,
+      tid: sp.cpu + 1,
+      args: {
+        cpu: sp.cpu,
+        priority: sp.prio,
+        apsPartition: sp.partition,
+        state: sp.state,
+        detail: sp.detail,
+      },
+    });
+  }
+
+  (report.ipcSamples || []).forEach((ipc, idx) => {
+    const cPid = pidMap.get(ipc.client) || 100;
+    const sPid = pidMap.get(ipc.server) || 101;
+    const flowId = idx + 1;
+    traceEvents.push({
+      name: `MsgSend chid:${ipc.chid}`,
+      cat: "qnx.ipc",
+      ph: "s",
+      id: flowId,
+      ts: ipc.startUs,
+      pid: cPid,
+      tid: 1,
+      args: { chid: ipc.chid, server: ipc.server },
+    });
+    traceEvents.push({
+      name: `MsgReply chid:${ipc.chid} (${ipc.latencyUs}us)`,
+      cat: "qnx.ipc",
+      ph: "f",
+      bp: "e",
+      id: flowId,
+      ts: ipc.endUs,
+      pid: sPid,
+      tid: 2,
+      args: { chid: ipc.chid, rttUs: ipc.latencyUs },
+    });
+  });
+
+  return {
+    displayTimeUnit: "ns",
+    metadata: {
+      generator: "KevScope Studio (QNX Neutrino 8.0)",
+      target: report.meta?.machine || "x86_64",
+      verdict: report.verdict,
+      determinismScore: report.determinismScore,
+    },
+    traceEvents,
+  };
+}
+
+export function computeTraceloggerPlan({
+  ramMb = 512,
+  cpuCount = 4,
+  durationSec = 4,
+  wideMode = false,
+  captureAllClasses = false,
+} = {}) {
+  const bytesPerEvent = wideMode ? 32 : 16;
+  const eventsPerSecPerCore = captureAllClasses ? 140000 : 38000;
+  const totalEventsPerSec = eventsPerSecPerCore * cpuCount;
+  const rawBytes = totalEventsPerSec * bytesPerEvent * durationSec;
+  const recommendedKb = Math.min(Math.round(ramMb * 1024 * 0.12), Math.max(256, Math.ceil(rawBytes / 1024)));
+  const buffers = Math.max(4, Math.min(32, Math.ceil(recommendedKb / 512)));
+  const perBufferKb = Math.max(64, Math.ceil(recommendedKb / buffers));
+  const totalShmemMb = Number(((buffers * perBufferKb) / 1024).toFixed(2));
+  const ramPct = Number(((totalShmemMb / Math.max(64, ramMb)) * 100).toFixed(2));
+  const probeOverheadPct = Number(
+    ((captureAllClasses ? 3.8 : 0.95) * (wideMode ? 1.55 : 1.0) * (cpuCount / 4)).toFixed(2)
+  );
+  const probeRisk = probeOverheadPct > 3.0 ? "HIGH_PROBE_EFFECT" : probeOverheadPct > 1.8 ? "MODERATE" : "LOW_SAFE";
+  const classFlags = captureAllClasses ? "" : " -F 1 -F 2 -F 3 -F 5 -F 6";
+  const modeFlag = wideMode ? " -w" : "";
+  const command = `tracelogger -n ${buffers} -k ${perBufferKb} -s ${durationSec}${modeFlag}${classFlags} -f /dev/shmem/kevscope_capture.kev`;
+
+  return {
+    ramMb,
+    cpuCount,
+    durationSec,
+    wideMode,
+    captureAllClasses,
+    buffers,
+    perBufferKb,
+    totalShmemMb,
+    ramPct,
+    probeOverheadPct,
+    probeRisk,
+    command,
+  };
+}
+
+export function generateSecpolPolicy(threads = [], ipcSamples = []) {
+  const uniqueProcs = Array.from(
+    new Set((threads || []).map((t) => t.proc).filter((p) => p && p !== "procnto-smp-instr"))
+  );
+  const lines = [
+    "# Auto-synthesized QNX 8.0 Security Policy (compile with: secpolcompile -o secpol.bin secpol.cfg)",
+    "# Generated by KevScope Studio from observed kernel trace IPC & APS partitions",
+    "",
+  ];
+  for (const proc of uniqueProcs) {
+    const t = threads.find((x) => x.proc === proc);
+    const isSafety = (t?.prio || 0) >= 55;
+    lines.push(`type ${proc}_t;`);
+    lines.push(`allow ${proc}_t self:ability {`);
+    lines.push(`    PROCMGR_AID_MEM_LOCK`);
+    if (isSafety) {
+      lines.push(`    PROCMGR_AID_PRIORITY:range=1-${t.prio}`);
+      lines.push(`    PROCMGR_AID_APS_JOIN`);
+    }
+    lines.push(`};`);
+  }
+  if (ipcSamples.length > 0) {
+    lines.push("");
+    lines.push("# Observed Native QNX MsgSend -> ChannelCreate IPC Grants");
+    for (const ipc of ipcSamples) {
+      lines.push(`allow ${ipc.client}_t ${ipc.server}_t:channel connect; # chid:${ipc.chid} (${ipc.latencyUs}us RTT)`);
+    }
+  }
+  return lines.join("\n") + "\n";
 }

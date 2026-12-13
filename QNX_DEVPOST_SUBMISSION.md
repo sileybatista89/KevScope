@@ -2,8 +2,8 @@
 
 ## Quick Copy Fields
 
-* **Project Name:** `KevScope`
-* **Tagline (Short Description):** `Zero-install QNX Neutrino 8.0 kernel trace (.kev / traceprinter) oscilloscope, priority inversion detector, IPC profiler, mkifs auditor & interactive Codelab.`
+* **Project Name:** `KevScope Studio`
+* **Tagline (Short Description):** `Zero-install QNX 8.0 kernel trace oscilloscope, ISO 26262 RTA prover, C11 auto-patcher, tracelogger probe-effect planner, 10-rule mkifs/secpol auditor & Codelab.`
 * **Primary Track:** `Developer Tooling & Host Tools`
 * **Bonus Prize:** `Best Codelab / Tutorial`
 * **Codelab URL:** `https://kevscope-qnx.netlify.app/codelab`

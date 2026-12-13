@@ -537,7 +537,7 @@ export default function App() {
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.24 }}
             >
-              <BuildfileAuditor />
+              <BuildfileAuditor threads={report.threads} ipcSamples={report.ipcSamples} />
             </motion.div>
           )}
 

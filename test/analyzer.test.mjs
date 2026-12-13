@@ -8,6 +8,9 @@ import {
   parseKevBinaryHeader,
   generateSampleKevBinary,
   computeSchedulabilityRTA,
+  exportPerfettoJson,
+  computeTraceloggerPlan,
+  generateSecpolPolicy,
 } from "../core/qnxTraceAnalyzer.mjs";
 import { SAMPLE_TRACES } from "../core/sampleTraces.mjs";
 
@@ -71,4 +74,30 @@ test("generates and round-trip parses authentic binary QNX 8.0 .kev header + pay
   assert.equal(parsed.meta.sysRelease, "QNX 8.0.0");
   assert.equal(parsed.meta.cpuCount, 4);
   assert.equal(parsed.meta.cyclesPerSec, 2400000000);
+});
+
+test("exports Perfetto Trace Event JSON with CPU spans and MsgSend/MsgReply flows", () => {
+  const report = analyzeTrace(SAMPLE_TRACES.automotive_adas_inversion.content, { deadlineBudgetUs: 250 });
+  const pf = exportPerfettoJson(report);
+  assert.ok(Array.isArray(pf.traceEvents) && pf.traceEvents.length > 10);
+  assert.ok(pf.traceEvents.some((e) => e.cat === "qnx.ipc" && e.ph === "s"));
+  assert.ok(pf.traceEvents.some((e) => e.cat === "qnx.inversion"));
+});
+
+test("computes safe tracelogger /dev/shmem plan and flags high probe effect", () => {
+  const safe = computeTraceloggerPlan({ ramMb: 512, cpuCount: 4, wideMode: false, captureAllClasses: false });
+  assert.equal(safe.probeRisk, "LOW_SAFE");
+  assert.ok(safe.command.includes("-F 1 -F 2"));
+  const risky = computeTraceloggerPlan({ ramMb: 256, cpuCount: 8, wideMode: true, captureAllClasses: true });
+  assert.equal(risky.probeRisk, "HIGH_PROBE_EFFECT");
+});
+
+test("flags deprecated QNX 7.x io-pkt and synthesizes least-privilege secpol.cfg", () => {
+  const legacyAudit = auditQnxBuildfile("procnto-smp-instr\nio-pkt-v6-hc &\nslogger &\n");
+  assert.equal(legacyAudit.findings.find((f) => f.id === "QNX-BF-09").passed, false);
+  assert.equal(legacyAudit.findings.find((f) => f.id === "QNX-BF-10").passed, false);
+  const report = analyzeTrace(SAMPLE_TRACES.automotive_adas_inversion.content);
+  const cfg = generateSecpolPolicy(report.threads, report.ipcSamples);
+  assert.ok(cfg.includes("PROCMGR_AID_MEM_LOCK"));
+  assert.ok(cfg.includes("channel connect;"));
 });

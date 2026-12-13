@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from "react";
-import { Terminal, Search, Download, Crosshair } from "lucide-react";
+import { Terminal, Search, Download, Crosshair, ExternalLink } from "lucide-react";
+import { exportPerfettoJson } from "../../../core/qnxTraceAnalyzer.mjs";
 
 interface TraceEvent {
   timeUs: number;
@@ -71,6 +72,17 @@ export function KernelEventConsole({
     URL.revokeObjectURL(url);
   };
 
+  const handleExportPerfetto = () => {
+    const pf = exportPerfettoJson(report);
+    const blob = new Blob([JSON.stringify(pf, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `kevscope-qnx8-perfetto.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const badgeColor = (ev: TraceEvent) => {
     if (ev.evType === "MUTEX_WAIT" || ev.evType === "DEADLINE_MISS" || ev.evType === "BUDGET_BANKRUPT") {
       return "border-red-500/40 bg-red-500/15 text-red-300";
@@ -122,6 +134,16 @@ export function KernelEventConsole({
               </button>
             ))}
           </div>
+
+          <button
+            type="button"
+            onClick={handleExportPerfetto}
+            className="flex items-center gap-1.5 rounded-full border border-[#38BDF8]/45 bg-[#38BDF8]/12 px-3.5 py-1.5 font-mono text-xs font-bold text-[#7DD3FC] transition hover:bg-[#38BDF8] hover:text-[#05080D]"
+            title="Download Chrome/Perfetto Trace Event JSON for ui.perfetto.dev"
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+            <span>Export Perfetto</span>
+          </button>
 
           <button
             type="button"

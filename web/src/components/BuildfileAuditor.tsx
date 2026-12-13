@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import { CheckCircle2, AlertTriangle, XCircle, Wrench, Shield, Download, Code2, GitCompare } from "lucide-react";
-import { auditQnxBuildfile } from "../../../core/qnxTraceAnalyzer.mjs";
+import { auditQnxBuildfile, generateSecpolPolicy } from "../../../core/qnxTraceAnalyzer.mjs";
 
 const DEFAULT_QNX_BUILDFILE = `[virtual=x86_64,bios +compress] boot = {
     startup-x86
@@ -78,11 +78,18 @@ traceprinter
 ipc_workload
 `;
 
-export function BuildfileAuditor() {
+export function BuildfileAuditor({
+  threads = [],
+  ipcSamples = [],
+}: {
+  threads?: any[];
+  ipcSamples?: any[];
+}) {
   const [buildText, setBuildText] = useState(DEFAULT_QNX_BUILDFILE);
-  const [mode, setMode] = useState<"editor" | "diff">("editor");
+  const [mode, setMode] = useState<"editor" | "diff" | "secpol">("editor");
 
   const audit = useMemo(() => auditQnxBuildfile(buildText), [buildText]);
+  const secpolText = useMemo(() => generateSecpolPolicy(threads, ipcSamples), [threads, ipcSamples]);
 
   const parsedAps = useMemo(() => {
     const matches = [...buildText.matchAll(/aps\s+create\s+-b\s+(\d+)\s+(\S+)/g)];
@@ -152,6 +159,16 @@ export function BuildfileAuditor() {
                 <GitCompare className="h-3.5 w-3.5" />
                 Hardening Diff
               </button>
+              <button
+                type="button"
+                onClick={() => setMode("secpol")}
+                className={`flex items-center gap-1 rounded-full px-3 py-1 font-mono text-xs font-bold transition ${
+                  mode === "secpol" ? "bg-emerald-500/20 text-emerald-300" : "text-[#8EA6C2]"
+                }`}
+              >
+                <Shield className="h-3.5 w-3.5" />
+                secpol.cfg
+              </button>
             </div>
 
             <button
@@ -187,6 +204,10 @@ export function BuildfileAuditor() {
             spellCheck={false}
             className="h-[420px] w-full rounded-xl border border-white/12 bg-[#05080E] p-4 font-mono text-xs leading-relaxed text-[#D8E7F7] focus:border-[#38BDF8] focus:outline-none"
           />
+        ) : mode === "secpol" ? (
+          <div className="h-[420px] overflow-y-auto rounded-xl border border-emerald-500/30 bg-[#05080E] p-4 font-mono text-xs leading-6 text-[#A7F3D0]">
+            <pre className="whitespace-pre-wrap">{secpolText}</pre>
+          </div>
         ) : (
           <div className="h-[420px] overflow-y-auto rounded-xl border border-white/12 bg-[#05080E] p-4 font-mono text-xs leading-7">
             <div className="mb-2 text-[#7D95B0]">--- qnx8-qemu.build (development)</div>
