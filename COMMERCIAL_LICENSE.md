@@ -12,4 +12,4 @@ The MIT License does not grant permission to use the trademarks **"SBL Innovatio
 ## 3. Safety-Critical Verification Disclaimer
 KevScope Studio provides deterministic engineering analysis, response-time verification calculations, and policy synthesis aids. Formal safety certification (ISO 26262 ASIL-D, DO-178C, IEC 62304) must be signed off by qualified safety engineers and accredited assessors (such as TUV).
 
-Enterprise & OEM Licensing Desk: **sileybatista89@gmail.com** | https://sbl-innovation.netlify.app/support.html
+Enterprise & OEM Licensing Desk: **sileybatista@sblinnovation.com** | https://sblinnovation.com/support.html

@@ -120,5 +120,5 @@ KevScope accepts real files directly in the browser (100% client-side, zero tele
 
 ## Author & License
 
-Created by **Siley** (`sileybatista89@gmail.com`) for the **QNX Global Hackathon 2026**.
+Created by **Siley** (`sileybatista@sblinnovation.com`) for the **QNX Global Hackathon 2026**.
 Released under the [MIT License](./LICENSE).
