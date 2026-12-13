@@ -44,7 +44,8 @@ KevScope solves this with three integrated capabilities:
 | **Instrumented QNX 8.0 QEMU Buildfile** | [target/qnx8/qnx8-qemu.build](./target/qnx8/qnx8-qemu.build) | `procnto-smp-instr`, `aps create -b 60 safety_crit`, `slogger2`, `tracelogger`, `traceprinter`, `qconn`, `ipc_workload` |
 | **Target Makefile** | [target/qnx8/Makefile](./target/qnx8/Makefile) | Cross-compiles `ipc_workload.c` with `qcc -Vgcc_ntox86_64` and builds bootable `.ifs` via `mkifs` |
 | **On-Target Capture Script** | [target/qnx8/run_capture.sh](./target/qnx8/run_capture.sh) | Captures `.kev` via `tracelogger -f /tmp/trace_inversion.kev -n 2 -s 3` and exports text via `traceprinter` |
-| **Trace, Binary `.kev`, IPC & Buildfile Engine** | [core/qnxTraceAnalyzer.mjs](./core/qnxTraceAnalyzer.mjs) | `parseKevBinaryHeader()`, `parseQnxTraceText()`, `analyzeTrace()`, `auditQnxBuildfile()` |
+| **Trace, Binary `.kev`, RTA & Buildfile Engine** | [core/qnxTraceAnalyzer.mjs](./core/qnxTraceAnalyzer.mjs) | `parseKevBinaryHeader()`, `generateSampleKevBinary()`, `parseQnxTraceText()`, `analyzeTrace()`, `computeSchedulabilityRTA()`, `auditQnxBuildfile()` |
+| **CI/CD Safety Gate Workflow** | [.github/workflows/qnx-safety-gate.yml](./.github/workflows/qnx-safety-gate.yml) | Automated GitHub Actions gate running `npm test`, `kevscope analyze`, and `kevscope lint-buildfile` |
 | **Real-World QNX 8.0 Trace Fixtures** | [core/sampleTraces.mjs](./core/sampleTraces.mjs) | `automotive_adas_inversion`, `medical_infusion_ipc_jitter`, `robotics_arm_certified_clean` |
 | **CI/CD Command-Line Tool** | [cli/kevscope.mjs](./cli/kevscope.mjs) | `analyze` (trace grading & JSON/text output) and `lint-buildfile` (CI exit codes on errors) |
 | **Web Studio & Interactive Codelab** | [web/src/App.tsx](./web/src/App.tsx) | Aerospace Logic Analyzer UI, `SwimlaneOscilloscope.tsx`, `IpcTopologyGraph.tsx`, `BuildfileAuditor.tsx`, `QnxCodelabView.tsx` |

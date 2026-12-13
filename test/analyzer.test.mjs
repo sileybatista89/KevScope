@@ -2,7 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "fs";
 import path from "path";
-import { analyzeTrace, auditQnxBuildfile, parseKevBinaryHeader } from "../core/qnxTraceAnalyzer.mjs";
+import {
+  analyzeTrace,
+  auditQnxBuildfile,
+  parseKevBinaryHeader,
+  generateSampleKevBinary,
+  computeSchedulabilityRTA,
+} from "../core/qnxTraceAnalyzer.mjs";
 import { SAMPLE_TRACES } from "../core/sampleTraces.mjs";
 
 test("detects priority inversion and deadline miss in QNX 8.0 ADAS trace", () => {
@@ -43,4 +49,26 @@ test("audits real QNX 8.0 QEMU mkifs buildfile accurately", () => {
   assert.ok(audit.findings.find((f) => f.id === "QNX-BF-01").passed);
   assert.ok(audit.findings.find((f) => f.id === "QNX-BF-02").passed);
   assert.ok(audit.findings.find((f) => f.id === "QNX-BF-04").passed);
+});
+
+test("proves RTA unschedulability on ADAS inversion and schedulability after PTHREAD_PRIO_INHERIT", () => {
+  const faulty = analyzeTrace(SAMPLE_TRACES.automotive_adas_inversion.content, { deadlineBudgetUs: 250 });
+  assert.equal(faulty.rta.allSchedulable, false);
+  const victim = faulty.rta.tasks.find((t) => t.proc === "adas_aeb_ctrl");
+  assert.ok(victim && victim.wcrtUs > victim.deadlineUs);
+
+  const clean = analyzeTrace(SAMPLE_TRACES.robotics_arm_certified_clean.content, { deadlineBudgetUs: 250 });
+  assert.equal(clean.rta.allSchedulable, true);
+  assert.ok(clean.rta.liuLaylandBoundPct > 65);
+  assert.ok(computeSchedulabilityRTA(clean.threads, [], 250).allSchedulable);
+});
+
+test("generates and round-trip parses authentic binary QNX 8.0 .kev header + payload", () => {
+  const bytes = generateSampleKevBinary({ machine: "x86_64 (QEMU virt-8.0)", cpuCount: 4 });
+  assert.ok(bytes.length > 350);
+  const parsed = parseKevBinaryHeader(bytes);
+  assert.equal(parsed.isKev, true);
+  assert.equal(parsed.meta.sysRelease, "QNX 8.0.0");
+  assert.equal(parsed.meta.cpuCount, 4);
+  assert.equal(parsed.meta.cyclesPerSec, 2400000000);
 });

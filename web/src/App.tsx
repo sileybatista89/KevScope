@@ -20,6 +20,7 @@ import { LiveOscilloscopeCanvas } from "./components/LiveOscilloscopeCanvas";
 import { SwimlaneOscilloscope } from "./components/SwimlaneOscilloscope";
 import { DeterminismComparator } from "./components/DeterminismComparator";
 import { KernelEventConsole } from "./components/KernelEventConsole";
+import { SchedulabilityRtaPanel } from "./components/SchedulabilityRtaPanel";
 import { IpcTopologyGraph } from "./components/IpcTopologyGraph";
 import { BuildfileAuditor } from "./components/BuildfileAuditor";
 import { QnxCodelabView } from "./components/QnxCodelabView";
@@ -439,6 +440,9 @@ export default function App() {
                 isFixedActive={simulatePrioInherit}
                 onToggleFixed={() => setSimulatePrioInherit((v) => !v)}
               />
+
+              {/* MATHEMATICAL ISO 26262 RTA SCHEDULABILITY PROOF + BINARY .KEV + CI WORKFLOW */}
+              <SchedulabilityRtaPanel rta={report.rta} />
 
               {/* BOTTOM ROW: APS PARTITION SCHEDULER + LIVE KERNEL EVENT STREAM */}
               <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">

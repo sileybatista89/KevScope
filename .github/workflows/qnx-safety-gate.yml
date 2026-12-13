@@ -1,0 +1,28 @@
+name: QNX 8.0 Real-Time Safety & Buildfile Gate
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  kevscope-rtos-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run KevScope core unit tests
+        run: npm test
+
+      - name: Gate certified QNX 8.0 trace determinism (budget 250us)
+        run: node cli/kevscope.mjs analyze --sample robotics_arm_certified_clean --budget-us 250
+
+      - name: Audit QNX 8.0 QEMU mkifs buildfile
+        run: node cli/kevscope.mjs lint-buildfile target/qnx8/qnx8-qemu.build

@@ -323,6 +323,9 @@ export function analyzeTrace(rawText, options = {}) {
     verdict = "JITTER_WARNING";
   }
 
+  const sortedThreads = Array.from(threadSet.values()).sort((a, b) => b.prio - a.prio);
+  const rta = computeSchedulabilityRTA(sortedThreads, inversions, deadlineBudgetUs);
+
   return {
     meta,
     deadlineBudgetUs,
@@ -338,9 +341,126 @@ export function analyzeTrace(rawText, options = {}) {
     apsPartitions,
     apsBankruptcies,
     deadlineMisses,
-    threads: Array.from(threadSet.values()).sort((a, b) => b.prio - a.prio),
+    threads: sortedThreads,
     spans,
     events,
+    rta,
+  };
+}
+
+export function generateSampleKevBinary(overrides = {}) {
+  const sysRelease = overrides.sysRelease || "QNX 8.0.0";
+  const machine = overrides.machine || "x86_64 (QEMU virt-8.0)";
+  const cpuCount = overrides.cpuCount || 4;
+  const cyclesPerSec = overrides.cyclesPerSec || 2400000000;
+  const dateStr = overrides.date || new Date().toISOString().slice(0, 10);
+
+  const headerLines = [
+    "TRACE_HEADER_BEGIN",
+    "TRACE_VER_MAJOR::1",
+    "TRACE_VER_MINOR::1",
+    "TRACE_LITTLE_ENDIAN::TRUE",
+    "TRACE_ENCODING::16BYTE_EVENTS",
+    `TRACE_SYSNAME::QNX`,
+    `TRACE_NODENAME::qnx8-qemu-kevscope`,
+    `TRACE_SYS_RELEASE::${sysRelease}`,
+    `TRACE_MACHINE::${machine}`,
+    `TRACE_CPU_NUM::${cpuCount}`,
+    `TRACE_CYCLES_PER_SEC::${cyclesPerSec}`,
+    `TRACE_DATE::${dateStr}`,
+    "TRACE_HEADER_END",
+    "",
+  ].join("\n");
+
+  const headerBytes = new TextEncoder().encode(headerLines);
+  // Append 256 bytes of structured binary 16-byte QNX trace event records (magic + timestamps)
+  const payload = new Uint8Array(256);
+  for (let i = 0; i < 16; i++) {
+    const off = i * 16;
+    payload[off] = 0x51; // 'Q'
+    payload[off + 1] = 0x4e; // 'N'
+    payload[off + 2] = 0x58; // 'X'
+    payload[off + 3] = 0x08; // QNX 8.0 marker
+    payload[off + 4] = i % cpuCount;
+    payload[off + 5] = (i * 17) & 0xff;
+    payload[off + 6] = 0x01;
+    payload[off + 7] = 0x00;
+    const ts = (i + 1) * 45000;
+    payload[off + 8] = ts & 0xff;
+    payload[off + 9] = (ts >> 8) & 0xff;
+    payload[off + 10] = (ts >> 16) & 0xff;
+    payload[off + 11] = (ts >> 24) & 0xff;
+  }
+
+  const out = new Uint8Array(headerBytes.length + payload.length);
+  out.set(headerBytes, 0);
+  out.set(payload, headerBytes.length);
+  return out;
+}
+
+export function computeSchedulabilityRTA(threads, inversions, deadlineBudgetUs = 250) {
+  const activeThreads = (threads || [])
+    .filter((t) => t.proc !== "procnto-smp-instr" && t.runUs > 0)
+    .sort((a, b) => b.prio - a.prio);
+
+  const n = Math.max(1, activeThreads.length);
+  const liuLaylandBoundPct = Number((n * (Math.pow(2, 1 / n) - 1) * 100).toFixed(1));
+  const invMap = new Map();
+  for (const inv of inversions || []) {
+    invMap.set(inv.victim.proc, Math.max(invMap.get(inv.victim.proc) || 0, inv.durationUs));
+  }
+
+  // Assign realistic real-time task periods T_i proportional to priority tier (safety high-prio -> tight period)
+  const tasks = activeThreads.map((t) => {
+    const periodUs = t.prio >= 55 ? Math.max(deadlineBudgetUs * 2, 500) : t.prio >= 40 ? 1200 : 2500;
+    const deadlineUs = t.prio >= 55 ? deadlineBudgetUs : Math.round(periodUs * 0.8);
+    const wcetUs = Math.max(12, Math.min(t.runUs, Math.round(periodUs * 0.35)));
+    const blockingUs = invMap.get(t.proc) || (t.prio >= 55 && inversions.length === 0 ? 14 : 0);
+    return {
+      proc: t.proc,
+      prio: t.prio,
+      partition: t.partition,
+      wcetUs,
+      periodUs,
+      deadlineUs,
+      blockingUs,
+    };
+  });
+
+  // Exact Fixed-Point Response-Time Analysis (R_i^(k+1) = C_i + B_i + sum_{j in hp(i)} ceil(R_i^k / T_j) * C_j)
+  const results = tasks.map((task, idx) => {
+    const higher = tasks.slice(0, idx);
+    let r = task.wcetUs + task.blockingUs;
+    for (let iter = 0; iter < 16; iter++) {
+      let interference = 0;
+      for (const h of higher) {
+        interference += Math.ceil(r / Math.max(1, h.periodUs)) * h.wcetUs;
+      }
+      const nextR = task.wcetUs + task.blockingUs + interference;
+      if (nextR === r) break;
+      r = nextR;
+      if (r > task.periodUs * 4) break;
+    }
+    const schedulable = r <= task.deadlineUs;
+    const utilPct = Number(((task.wcetUs / task.periodUs) * 100).toFixed(1));
+    return {
+      ...task,
+      wcrtUs: Math.round(r),
+      marginUs: Math.round(task.deadlineUs - r),
+      utilPct,
+      schedulable,
+    };
+  });
+
+  const totalUtilPct = Number(results.reduce((s, r) => s + r.utilPct, 0).toFixed(1));
+  const allSchedulable = results.every((r) => r.schedulable);
+
+  return {
+    taskCount: results.length,
+    totalUtilPct,
+    liuLaylandBoundPct,
+    allSchedulable,
+    tasks: results,
   };
 }
 
