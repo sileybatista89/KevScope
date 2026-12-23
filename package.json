@@ -1,7 +1,7 @@
 {
   "name": "kevscope",
-  "version": "1.0.0",
-  "description": "KevScope: QNX 8.0 Real-Time Kernel Trace (.kev / traceprinter), IPC, Priority Inversion & mkifs Buildfile Studio",
+  "version": "1.1.0",
+  "description": "KevScope: QNX 8.0 Real-Time Kernel Trace (.kev / traceprinter), IPC, Priority Inversion, NDA Sanitizer & mkifs Buildfile Studio",
   "license": "MIT",
   "author": "Siley <sileybatista89@gmail.com>",
   "type": "module",
@@ -12,6 +12,8 @@
     "test": "node --test test/analyzer.test.mjs",
     "cli:demo": "node cli/kevscope.mjs analyze --sample automotive_adas_inversion",
     "cli:lint": "node cli/kevscope.mjs lint-buildfile target/qnx8/qnx8-qemu.build",
+    "cli:sanitize": "node cli/kevscope.mjs sanitize --sample automotive_adas_inversion",
+    "cli:report": "node cli/kevscope.mjs report --sample automotive_adas_inversion --buildfile target/qnx8/qnx8-qemu.build --sanitize --out docs/sample-audit-report.pdf",
     "build:web": "cd web && npm run build"
   }
 }

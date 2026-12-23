@@ -12,9 +12,17 @@ import {
   Radio,
   Zap,
   ShieldAlert,
+  ShieldCheck,
+  FileText,
+  Download,
   Layers,
 } from "lucide-react";
-import { analyzeTrace, parseKevBinaryHeader } from "../../core/qnxTraceAnalyzer.mjs";
+import {
+  analyzeTrace,
+  parseKevBinaryHeader,
+  sanitizeQnxTrace,
+  generateExecutiveAuditHtml,
+} from "../../core/qnxTraceAnalyzer.mjs";
 import { SAMPLE_TRACES } from "../../core/sampleTraces.mjs";
 import { LiveOscilloscopeCanvas } from "./components/LiveOscilloscopeCanvas";
 import { SwimlaneOscilloscope } from "./components/SwimlaneOscilloscope";
@@ -57,6 +65,7 @@ export default function App() {
   const [kevHeaderBanner, setKevHeaderBanner] = useState<string | null>(null);
   const [budgetUs, setBudgetUs] = useState<number>(250);
   const [simulatePrioInherit, setSimulatePrioInherit] = useState<boolean>(false);
+  const [ndaSanitize, setNdaSanitize] = useState<boolean>(false);
   const [selectedSpan, setSelectedSpan] = useState<any>(null);
 
   // Live 60fps Kernel Replay Engine State
@@ -64,15 +73,49 @@ export default function App() {
   const [isPlaying, setIsPlaying] = useState<boolean>(true);
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(0.5);
 
-  const activeRawTrace = useMemo(() => {
+  const rawSelectedTrace = useMemo(() => {
     if (simulatePrioInherit) return SAMPLE_TRACES.robotics_arm_certified_clean.content;
     if (customTraceText) return customTraceText;
     return (SAMPLE_TRACES as any)[sampleId]?.content || SAMPLE_TRACES.automotive_adas_inversion.content;
   }, [sampleId, customTraceText, simulatePrioInherit]);
 
+  const sanitizedResult = useMemo(() => {
+    if (!ndaSanitize) return null;
+    return sanitizeQnxTrace(rawSelectedTrace);
+  }, [rawSelectedTrace, ndaSanitize]);
+
+  const activeRawTrace = sanitizedResult ? sanitizedResult.sanitizedText : rawSelectedTrace;
+
   const report = useMemo(() => {
     return analyzeTrace(activeRawTrace, { deadlineBudgetUs: budgetUs });
   }, [activeRawTrace, budgetUs]);
+
+  const handleDownloadSanitizedTrace = () => {
+    const res = sanitizedResult || sanitizeQnxTrace(rawSelectedTrace);
+    const blob = new Blob([res.sanitizedText], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = customFileName ? `sanitized-${customFileName.replace(/\.[^.]+$/, "")}.txt` : `sanitized-${sampleId}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportAuditReport = () => {
+    const html = generateExecutiveAuditHtml({
+      report,
+      sourceLabel: customFileName || `QNX 8.0 Sample (${sampleId})`,
+      clientName: "QNX 8.0 Engineering Audit",
+      sanitized: ndaSanitize,
+    });
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `kevscope-audit-${sampleId}${ndaSanitize ? "-sanitized" : ""}.html`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const baselineReport = useMemo(() => {
     const raw = customTraceText || (SAMPLE_TRACES as any)[sampleId]?.content || SAMPLE_TRACES.automotive_adas_inversion.content;
@@ -187,7 +230,8 @@ export default function App() {
                   onClick={() => {
                     setActiveTab(tab.id as TabId);
                     if (typeof window !== "undefined") {
-                      window.history.replaceState(null, "", tab.id === "codelab" ? "/codelab" : "/");
+                      const base = (import.meta.env.BASE_URL || "/").replace(/\/?$/, "/");
+                      window.history.replaceState(null, "", tab.id === "codelab" ? `${base}codelab` : base);
                     }
                   }}
                   className="relative flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold transition-colors"
@@ -241,10 +285,19 @@ export default function App() {
               })}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-3">
-              <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-[#38BDF8]/45 bg-[#38BDF8]/[0.06] px-4 py-2 text-xs font-bold text-[#7DD3FC] transition hover:border-[#38BDF8] hover:bg-[#38BDF8]/15">
-                <Upload className="h-4 w-4" />
-                <span>{customFileName ? `Loaded: ${customFileName}` : "Drop Real QNX .txt / .kev Trace"}</span>
+            <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-white/[0.08] pt-3">
+              <label
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  handleFileUpload(e.dataTransfer.files?.[0]);
+                }}
+                className="flex shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-dashed border-[#38BDF8]/45 bg-[#38BDF8]/[0.06] px-3.5 py-2 text-xs font-bold text-[#7DD3FC] transition hover:border-[#38BDF8] hover:bg-[#38BDF8]/15"
+              >
+                <Upload className="h-4 w-4 shrink-0" />
+                <span className="max-w-[220px] truncate">
+                  {customFileName ? `Loaded: ${customFileName}` : "Drop QNX .txt / .kev Trace"}
+                </span>
                 <input
                   type="file"
                   accept=".txt,.log,.kev"
@@ -253,9 +306,9 @@ export default function App() {
                 />
               </label>
 
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-[#060A11] px-3.5 py-2">
-                  <span className="font-mono text-xs text-[#8DA5BF]">Deadline Budget</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#060A11] px-3 py-1.5">
+                  <span className="font-mono text-[11px] text-[#8DA5BF]">Budget</span>
                   <input
                     type="range"
                     min={40}
@@ -263,26 +316,62 @@ export default function App() {
                     step={10}
                     value={budgetUs}
                     onChange={(e) => setBudgetUs(Number(e.target.value))}
-                    className="hud-slider w-28"
+                    className="hud-slider w-24"
                   />
-                  <span className="min-w-[46px] font-mono text-xs font-extrabold text-[#38BDF8]">
+                  <span className="min-w-[40px] font-mono text-xs font-extrabold text-[#38BDF8]">
                     {budgetUs}us
                   </span>
                 </div>
+
+                <div className="inline-flex items-center overflow-hidden rounded-full border border-white/15 bg-white/[0.04]">
+                  <motion.button
+                    whileTap={{ scale: 0.96 }}
+                    type="button"
+                    onClick={() => setNdaSanitize((v) => !v)}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-extrabold transition-all ${
+                      ndaSanitize
+                        ? "bg-emerald-500/20 text-emerald-200"
+                        : "text-[#B8CCE0] hover:text-white"
+                    }`}
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                    <span>{ndaSanitize ? `NDA (${sanitizedResult?.redactionCount || 0})` : "NDA Sanitize"}</span>
+                  </motion.button>
+                  {ndaSanitize && (
+                    <button
+                      type="button"
+                      onClick={handleDownloadSanitizedTrace}
+                      title="Download NDA-sanitized trace (.txt)"
+                      className="flex items-center gap-1 border-l border-emerald-400/35 bg-emerald-500/25 px-2.5 py-1.5 font-mono text-[11px] font-bold text-emerald-200 transition hover:bg-emerald-400 hover:text-[#05080D]"
+                    >
+                      <Download className="h-3 w-3" />
+                      <span>.txt</span>
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleExportAuditReport}
+                  className="flex items-center gap-1.5 rounded-full border border-[#38BDF8]/45 bg-[#38BDF8]/10 px-3 py-1.5 text-xs font-extrabold text-[#7DD3FC] transition hover:bg-[#38BDF8] hover:text-[#05080D]"
+                >
+                  <FileText className="h-3.5 w-3.5 shrink-0" />
+                  <span>Export Report</span>
+                </button>
 
                 <motion.button
                   whileTap={{ scale: 0.96 }}
                   type="button"
                   onClick={() => setSimulatePrioInherit((v) => !v)}
-                  className={`flex items-center gap-2 rounded-full px-4 py-2 text-xs font-extrabold transition-all ${
+                  className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold transition-all ${
                     simulatePrioInherit
                       ? "border border-emerald-400 bg-emerald-400/20 text-emerald-200 shadow-[0_0_24px_rgba(16,185,129,0.28)]"
                       : "bg-[#38BDF8] text-[#05080D] shadow-[0_0_24px_rgba(56,189,248,0.35)] hover:bg-[#7DD3FC]"
                   }`}
                 >
-                  <Zap className="h-4 w-4" />
+                  <Zap className="h-3.5 w-3.5 shrink-0" />
                   <span>
-                    {simulatePrioInherit ? "PTHREAD_PRIO_INHERIT Active (Reset)" : "Simulate PTHREAD_PRIO_INHERIT Fix"}
+                    {simulatePrioInherit ? "PRIO_INHERIT Active" : "Simulate PRIO_INHERIT Fix"}
                   </span>
                 </motion.button>
               </div>

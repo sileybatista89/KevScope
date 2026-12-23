@@ -1,0 +1,25 @@
+# KevScope QNX 8.0 Industrial 6-Axis Robotics Trace (Test File for NDA Sanitizer & Audit Report)
+TRACE_SYS_RELEASE::QNX 8.0.0 (Neutrino Microkernel SMP)
+TRACE_MACHINE::aarch64le (6-Axis Industrial Robot Controller)
+TRACE_CPU_NUM::4
+TRACE_CYCLES_PER_SEC::2400000000
+TRACE_DATE::2026-12-23
+TRACE_NODENAME::eurobotics-cell04-qnx8
+
+t:000020us CPU:00 CLASS:THREAD EVENT:THRUNNING pid:5101 tid:1 prio:14 proc:eurobotics_diag_logger part:FactoryTelemetry dur:45 detail:Preparing EtherCAT telemetry flush
+t:000065us CPU:00 CLASS:SYNC EVENT:MUTEX_LOCK pid:5101 tid:1 prio:14 proc:eurobotics_diag_logger part:FactoryTelemetry mutex:g_ethercat_bus_mutex dur:10 detail:Acquired g_ethercat_bus_mutex without PTHREAD_PRIO_INHERIT
+t:000080us CPU:02 CLASS:INT EVENT:INT_ENTR pid:1 tid:1 prio:255 proc:procnto-smp-instr part:System dur:14 detail:IRQ 42 EtherCAT frame sync interrupt
+t:000095us CPU:01 CLASS:THREAD EVENT:THRUNNING pid:5102 tid:1 prio:62 proc:arm_torque_servo_ctrl part:MotionSafety dur:24 detail:1kHz closed-loop joint torque cycle
+t:000119us CPU:01 CLASS:COMM EVENT:SMSG pid:5102 tid:1 prio:62 proc:arm_torque_servo_ctrl target:joint_actuator_srv chid:3 part:MotionSafety dur:12 detail:MsgSend torque setpoint to joint_actuator_srv
+t:000148us CPU:02 CLASS:COMM EVENT:REPLY pid:5104 tid:1 prio:60 proc:joint_actuator_srv target:arm_torque_servo_ctrl chid:3 part:MotionSafety dur:29 detail:MsgReply torque ack
+t:000155us CPU:01 CLASS:SYNC EVENT:MUTEX_WAIT pid:5102 tid:1 prio:62 proc:arm_torque_servo_ctrl part:MotionSafety mutex:g_ethercat_bus_mutex dur:345 detail:High-prio arm_torque_servo_ctrl blocked on g_ethercat_bus_mutex held by eurobotics_diag_logger
+t:000168us CPU:00 CLASS:THREAD EVENT:PREEMPT_MED pid:5103 tid:2 prio:38 proc:lidar_collision_sync part:RobotVision dur:315 detail:Medium-prio lidar_collision_sync preempted eurobotics_diag_logger causing Priority Inversion
+t:000260us CPU:03 CLASS:THREAD EVENT:THRUNNING pid:5105 tid:1 prio:48 proc:safety_plc_watchdog part:MotionSafety dur:64 detail:Safety PLC heartbeat check
+t:000335us CPU:03 CLASS:COMM EVENT:SMSG pid:5105 tid:1 prio:48 proc:safety_plc_watchdog target:joint_actuator_srv chid:4 part:MotionSafety dur:10 detail:MsgSend emergency stop status poll
+t:000390us CPU:02 CLASS:COMM EVENT:REPLY pid:5104 tid:1 prio:60 proc:joint_actuator_srv target:safety_plc_watchdog chid:4 part:MotionSafety dur:55 detail:MsgReply watchdog status
+t:000440us CPU:00 CLASS:APS EVENT:BUDGET_BANKRUPT pid:5103 tid:2 prio:38 proc:lidar_collision_sync part:RobotVision dur:12 detail:RobotVision APS partition exhausted 25% CPU budget window
+t:000488us CPU:00 CLASS:SYNC EVENT:MUTEX_UNLOCK pid:5101 tid:1 prio:14 proc:eurobotics_diag_logger part:FactoryTelemetry mutex:g_ethercat_bus_mutex dur:12 detail:Released g_ethercat_bus_mutex after 423us stall
+t:000502us CPU:01 CLASS:USR EVENT:DEADLINE_MISS pid:5102 tid:1 prio:62 proc:arm_torque_servo_ctrl part:MotionSafety dur:18 detail:DEADLINE_MISS arm_torque_servo_ctrl exceeded 250us real-time budget (345us priority inversion)
+t:000525us CPU:01 CLASS:THREAD EVENT:THRUNNING pid:5102 tid:1 prio:62 proc:arm_torque_servo_ctrl part:MotionSafety dur:40 detail:Emergency torque clamp applied to joints 1-6
+t:000580us CPU:02 CLASS:INT EVENT:INT_ENTR pid:1 tid:1 prio:255 proc:procnto-smp-instr part:System dur:16 detail:IRQ 42 next EtherCAT tick
+t:000610us CPU:03 CLASS:THREAD EVENT:THRUNNING pid:5106 tid:1 prio:22 proc:opcua_cloud_bridge part:FactoryTelemetry dur:70 detail:Publishing anonymized telemetry batch

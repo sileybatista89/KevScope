@@ -126,9 +126,9 @@ export function BuildfileAuditor({
   const apsColors = ["#38BDF8", "#10B981", "#F59E0B", "#A855F7"];
 
   return (
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+    <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
       {/* Left: Editable mkifs Buildfile + Diff Toggle */}
-      <div className="glass-panel-cyan rounded-2xl p-6 xl:col-span-7">
+      <div className="glass-panel-cyan rounded-2xl p-6 xl:sticky xl:top-24 xl:col-span-7">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <span className="font-mono text-xs font-extrabold uppercase tracking-wider text-[#38BDF8]">
@@ -335,6 +335,21 @@ export function BuildfileAuditor({
                 </span>
               </div>
               <p className="mt-1.5 text-xs leading-relaxed text-[#9BB2CB]">{f.detail}</p>
+              {f.safetyStandards && f.safetyStandards.length > 0 && (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <span className="rounded bg-[#38BDF8]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#7DD3FC]">
+                    {f.asilImpact || "QM"}
+                  </span>
+                  {f.safetyStandards.map((std: string) => (
+                    <span
+                      key={std}
+                      className="rounded border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-[#9BB2CB]"
+                    >
+                      {std}
+                    </span>
+                  ))}
+                </div>
+              )}
             </motion.div>
           ))}
         </div>

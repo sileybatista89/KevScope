@@ -11,6 +11,9 @@ import {
   exportPerfettoJson,
   computeTraceloggerPlan,
   generateSecpolPolicy,
+  sanitizeQnxTrace,
+  sanitizeQnxBuildfile,
+  generateExecutiveAuditHtml,
 } from "../core/qnxTraceAnalyzer.mjs";
 import { SAMPLE_TRACES } from "../core/sampleTraces.mjs";
 
@@ -100,4 +103,74 @@ test("flags deprecated QNX 7.x io-pkt and synthesizes least-privilege secpol.cfg
   const cfg = generateSecpolPolicy(report.threads, report.ipcSamples);
   assert.ok(cfg.includes("PROCMGR_AID_MEM_LOCK"));
   assert.ok(cfg.includes("channel connect;"));
+});
+
+test("NDA trace sanitizer redacts proprietary identifiers while preserving exact analysis parity", () => {
+  const raw = SAMPLE_TRACES.automotive_adas_inversion.content;
+  const orig = analyzeTrace(raw, { deadlineBudgetUs: 250 });
+  const sanitized = sanitizeQnxTrace(raw);
+
+  assert.ok(sanitized.redactionCount > 5);
+  assert.equal(sanitized.sanitizedText.includes("adas_aeb_ctrl"), false);
+  assert.equal(sanitized.sanitizedText.includes("telemetry_tx"), false);
+  assert.equal(sanitized.sanitizedText.includes("g_can_bus_lock"), false);
+  assert.ok(sanitized.sanitizedText.includes("PROC_01"));
+  assert.ok(sanitized.sanitizedText.includes("MUTEX_01"));
+
+  const post = analyzeTrace(sanitized.sanitizedText, { deadlineBudgetUs: 250 });
+  assert.equal(post.verdict, orig.verdict);
+  assert.equal(post.determinismScore, orig.determinismScore);
+  assert.equal(post.inversions.length, orig.inversions.length);
+  assert.equal(post.inversions[0].durationUs, orig.inversions[0].durationUs);
+  assert.equal(post.ipcStats.p99Us, orig.ipcStats.p99Us);
+  assert.equal(post.rta.allSchedulable, orig.rta.allSchedulable);
+});
+
+test("NDA buildfile sanitizer redacts proprietary banners and binaries while preserving audit score", () => {
+  const bf = fs.readFileSync(path.resolve("target/qnx8/qnx8-qemu.build"), "utf-8");
+  const origAudit = auditQnxBuildfile(bf);
+  const sanitized = sanitizeQnxBuildfile(bf);
+
+  assert.ok(sanitized.redactionCount > 0);
+  assert.equal(sanitized.sanitizedText.includes("ipc_workload"), false);
+  assert.ok(sanitized.sanitizedText.includes("APP_BIN_01"));
+
+  const postAudit = auditQnxBuildfile(sanitized.sanitizedText);
+  assert.equal(postAudit.score, origAudit.score);
+  assert.equal(postAudit.passCount, origAudit.passCount);
+  assert.equal(postAudit.apsBudgetTotalPct, origAudit.apsBudgetTotalPct);
+});
+
+test("attaches ISO 26262 and IEC 62304 functional safety compliance tags to buildfile and trace audits", () => {
+  const bf = fs.readFileSync(path.resolve("target/qnx8/qnx8-qemu.build"), "utf-8");
+  const audit = auditQnxBuildfile(bf);
+  for (const finding of audit.findings) {
+    assert.ok(Array.isArray(finding.safetyStandards) && finding.safetyStandards.length > 0);
+    assert.ok(finding.asilImpact);
+  }
+  const report = analyzeTrace(SAMPLE_TRACES.automotive_adas_inversion.content, { deadlineBudgetUs: 250 });
+  assert.equal(report.safetyCompliance.readyForCertification, false);
+  assert.ok(report.safetyCompliance.blockingClauses.some((c) => c.includes("ISO 26262-6")));
+  assert.ok(report.inversions[0].safetyStandards.some((s) => s.includes("ISO 26262-6")));
+});
+
+test("generates clean executive HTML audit report with RTA table, C11 patch, and zero em/en-dashes", () => {
+  const report = analyzeTrace(SAMPLE_TRACES.automotive_adas_inversion.content, { deadlineBudgetUs: 250 });
+  const bf = fs.readFileSync(path.resolve("target/qnx8/qnx8-qemu.build"), "utf-8");
+  const buildAudit = auditQnxBuildfile(bf);
+  const html = generateExecutiveAuditHtml({
+    report,
+    buildAudit,
+    sourceLabel: "ADAS Trace",
+    clientName: "Tier-1 OEM Pilot",
+    sanitized: true,
+    integritySha256: "abcdef1234567890abcdef1234567890",
+  });
+
+  assert.ok(html.includes("DEADLINE_VIOLATION"));
+  assert.ok(html.includes("PTHREAD_PRIO_INHERIT"));
+  assert.ok(html.includes("ISO 26262-6"));
+  assert.ok(html.includes("NDA Sanitized Trace"));
+  assert.ok(html.includes("Tier-1 OEM Pilot"));
+  assert.equal(/[\u2013\u2014]/.test(html), false);
 });
