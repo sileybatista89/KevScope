@@ -43,8 +43,13 @@ export function parseKevBinaryHeader(bufferOrUint8) {
   return { isKev, meta };
 }
 
+export const MAX_TRACE_BYTES = 10 * 1024 * 1024; // 10 MB hard DoS limit
+export const MAX_TRACE_LINES = 100000;
+
 export function parseQnxTraceText(rawText) {
-  const lines = String(rawText || "").split(/\r?\n/);
+  const safeText = String(rawText || "").slice(0, MAX_TRACE_BYTES);
+  const allLines = safeText.split(/\r?\n/);
+  const lines = allLines.length > MAX_TRACE_LINES ? allLines.slice(0, MAX_TRACE_LINES) : allLines;
   const meta = {
     format: "QNX_TRACEPRINTER_TXT",
     sysRelease: "QNX 8.0.0",
@@ -881,23 +886,20 @@ export function sanitizeQnxTrace(rawText, options = {}) {
     return out;
   });
 
-  // Second pass: scrub any remaining mentions of mapped proprietary names inside detail:... or comments
-  const replacements = [
+  // Second pass: single pre-compiled regex (O(lines) instead of O(lines * uniqueIds)) to prevent CPU DoS
+  const replacementMap = new Map([
     ...Array.from(procMap.entries()),
     ...Array.from(mutexMap.entries()),
     ...Array.from(partMap.entries()),
-  ].sort((a, b) => b[0].length - a[0].length);
+  ]);
+  const sortedKeys = Array.from(replacementMap.keys()).sort((a, b) => b.length - a.length);
+  const combinedRe = sortedKeys.length
+    ? new RegExp(`\\b(?:${sortedKeys.map(escapeRegExp).join("|")})\\b`, "g")
+    : null;
 
-  const sanitizedLines = pass1.map((line) => {
-    let out = line;
-    for (const [orig, alias] of replacements) {
-      const re = new RegExp(`\\b${escapeRegExp(orig)}\\b`, "g");
-      if (re.test(out)) {
-        out = out.replace(re, alias);
-      }
-    }
-    return out;
-  });
+  const sanitizedLines = combinedRe
+    ? pass1.map((line) => line.replace(combinedRe, (m) => replacementMap.get(m) || m))
+    : pass1;
 
   return {
     sanitizedText: sanitizedLines.join("\n"),
@@ -984,20 +986,19 @@ export function sanitizeQnxBuildfile(buildText) {
     return out;
   });
 
-  // Second pass: scrub any remaining references to mapped binaries or partitions
-  const replacements = [
+  // Second pass: single pre-compiled regex (O(lines)) to scrub remaining references safely
+  const replacementMap = new Map([
     ...Array.from(binaryMap.entries()),
     ...Array.from(partMap.entries()),
-  ].sort((a, b) => b[0].length - a[0].length);
+  ]);
+  const sortedKeys = Array.from(replacementMap.keys()).sort((a, b) => b.length - a.length);
+  const combinedRe = sortedKeys.length
+    ? new RegExp(`\\b(?:${sortedKeys.map(escapeRegExp).join("|")})\\b`, "g")
+    : null;
 
-  const sanitizedLines = pass1.map((line) => {
-    let out = line;
-    for (const [orig, alias] of replacements) {
-      const re = new RegExp(`\\b${escapeRegExp(orig)}\\b`, "g");
-      if (re.test(out)) out = out.replace(re, alias);
-    }
-    return out;
-  });
+  const sanitizedLines = combinedRe
+    ? pass1.map((line) => line.replace(combinedRe, (m) => replacementMap.get(m) || m))
+    : pass1;
 
   return {
     sanitizedText: sanitizedLines.join("\n"),
@@ -1012,6 +1013,7 @@ export function sanitizeQnxBuildfile(buildText) {
 /**
  * Generates a print-ready, executive HTML Audit Report (ISO 26262 / IEC 62304)
  * for direct client delivery or Chrome/Browser Save-as-PDF export.
+ * @param {{ report: any, buildAudit?: any, sourceLabel?: string, clientName?: string, sanitized?: boolean, integritySha256?: string }} [options]
  */
 export function generateExecutiveAuditHtml({
   report,
@@ -1102,6 +1104,8 @@ export function generateExecutiveAuditHtml({
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; script-src 'none'; connect-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none';" />
+  <meta name="referrer" content="no-referrer" />
   <title>KevScope QNX 8.0 Executive Audit Report</title>
   <style>
     @page { size: A4; margin: 13mm 14mm; }

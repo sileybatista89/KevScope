@@ -174,3 +174,41 @@ test("generates clean executive HTML audit report with RTA table, C11 patch, and
   assert.ok(html.includes("Tier-1 OEM Pilot"));
   assert.equal(/[\u2013\u2014]/.test(html), false);
 });
+
+test("security: escapes XSS / HTML payloads in exported audit report and enforces default-src none CSP", () => {
+  const hostileTrace = [
+    "t:000010us CPU:00 CLASS:SYNC EVENT:MUTEX_LOCK pid:1 tid:1 prio:10 proc:<script>alert(1)</script> part:P1 mutex:m\"><img/src=x/onerror=alert(1)> dur:10",
+    "t:000020us CPU:01 CLASS:SYNC EVENT:MUTEX_WAIT pid:2 tid:1 prio:60 proc:victim_task part:P1 mutex:m\"><img/src=x/onerror=alert(1)> dur:300",
+    "t:000030us CPU:00 CLASS:THREAD EVENT:PREEMPT_MED pid:3 tid:1 prio:35 proc:med_task part:P2 dur:290",
+  ].join("\n");
+  const report = analyzeTrace(hostileTrace, { deadlineBudgetUs: 250 });
+  const html = generateExecutiveAuditHtml({
+    report,
+    sourceLabel: "\"><script>evil()</script>",
+    clientName: "<img src=x onerror=alert(2)>",
+    sanitized: false,
+  });
+
+  assert.ok(html.includes("default-src 'none'"));
+  assert.ok(html.includes("script-src 'none'"));
+  assert.equal(html.includes("<script>alert(1)</script>"), false);
+  assert.equal(html.includes("<script>evil()</script>"), false);
+  assert.equal(html.includes("<img src=x onerror=alert(2)>"), false);
+  assert.ok(html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
+});
+
+test("security: NDA sanitizer resists quadratic ReDoS / CPU exhaustion on 1,500 unique identifiers", () => {
+  const lines = [];
+  for (let i = 0; i < 1500; i++) {
+    lines.push(
+      `t:${String(i * 10).padStart(6, "0")}us CPU:${i % 4} CLASS:THREAD EVENT:THRUNNING pid:${1000 + i} tid:1 prio:20 proc:secret_proc_${i} part:part_${i % 10} dur:8 detail:running secret_proc_${i}`
+    );
+  }
+  const t0 = performance.now();
+  const res = sanitizeQnxTrace(lines.join("\n"));
+  const elapsedMs = performance.now() - t0;
+
+  assert.ok(res.redactionCount >= 1500);
+  assert.equal(res.sanitizedText.includes("secret_proc_1499"), false);
+  assert.ok(elapsedMs < 1000, `Expected <1000ms, got ${elapsedMs.toFixed(1)}ms`);
+});

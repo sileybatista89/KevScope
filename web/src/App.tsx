@@ -112,7 +112,9 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `kevscope-audit-${sampleId}${ndaSanitize ? "-sanitized" : ""}.html`;
+    const rawSlug = customFileName ? customFileName.replace(/\.[^.]+$/, "") : sampleId;
+    const safeSlug = rawSlug.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 64) || "trace";
+    a.download = `kevscope-audit-${safeSlug}${ndaSanitize ? "-sanitized" : ""}.html`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -149,9 +151,21 @@ export default function App() {
 
   const handleFileUpload = async (file: File | undefined) => {
     if (!file) return;
+    const maxBytes = 10 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      setKevHeaderBanner(
+        `Rejected ${file.name} (${(file.size / (1024 * 1024)).toFixed(1)} MB): maximum browser trace size is 10 MB. Use the offline CLI for larger captures.`
+      );
+      return;
+    }
+    const lower = file.name.toLowerCase();
+    if (!lower.endsWith(".txt") && !lower.endsWith(".log") && !lower.endsWith(".kev")) {
+      setKevHeaderBanner(`Unsupported file type (${file.name}). Only QNX .txt, .log, or .kev trace files are accepted.`);
+      return;
+    }
     setSimulatePrioInherit(false);
     setCustomFileName(file.name);
-    if (file.name.toLowerCase().endsWith(".kev")) {
+    if (lower.endsWith(".kev")) {
       const buf = await file.arrayBuffer();
       const parsed = parseKevBinaryHeader(new Uint8Array(buf));
       setKevHeaderBanner(

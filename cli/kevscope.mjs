@@ -33,9 +33,23 @@ function getFlag(name, fallback) {
   return idx >= 0 && idx + 1 < args.length ? args[idx + 1] : fallback;
 }
 
+const ALLOWED_BROWSER_BASENAMES = new Set([
+  "chrome.exe",
+  "msedge.exe",
+  "google-chrome",
+  "chromium",
+  "chromium-browser",
+  "google chrome",
+]);
+
 function findHeadlessBrowser() {
+  const envBrowser = process.env.KEVSCOPE_CHROME_PATH;
+  const safeEnvBrowser =
+    envBrowser && ALLOWED_BROWSER_BASENAMES.has(path.basename(envBrowser).toLowerCase())
+      ? envBrowser
+      : null;
   const candidates = [
-    process.env.KEVSCOPE_CHROME_PATH,
+    safeEnvBrowser,
     "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
     "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
     "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
@@ -245,14 +259,15 @@ if (cmd === "report") {
   fs.mkdirSync(path.dirname(resolvedOut), { recursive: true });
 
   if (resolvedOut.toLowerCase().endsWith(".pdf")) {
-    const tmpHtml = resolvedOut.replace(/\.pdf$/i, ".html");
-    fs.writeFileSync(tmpHtml, html, "utf-8");
+    const nonce = crypto.randomBytes(6).toString("hex");
+    const tmpHtml = resolvedOut.replace(/\.pdf$/i, `.${nonce}.tmp.html`);
+    fs.writeFileSync(tmpHtml, html, { encoding: "utf-8", flag: "wx" });
     const browser = findHeadlessBrowser();
     if (browser) {
       const res = spawnSync(
         browser,
-        ["--headless=new", "--disable-gpu", "--no-pdf-header-footer", `--print-to-pdf=${resolvedOut}`, pathToFileURL(tmpHtml).href],
-        { stdio: "pipe" }
+        ["--headless=new", "--disable-gpu", "--no-pdf-header-footer", "--disable-extensions", `--print-to-pdf=${resolvedOut}`, pathToFileURL(tmpHtml).href],
+        { stdio: "pipe", shell: false, timeout: 30000 }
       );
       if (res.status === 0 && fs.existsSync(resolvedOut)) {
         fs.unlinkSync(tmpHtml);
